@@ -10,7 +10,8 @@ const _versionUrl = 'https://github.com/DOCTORLOLIL/gravemarker/releases/downloa
 
 /// מחזיר קישור לעדכון אם יש גרסה חדשה שעוד לא נדחתה
 Future<(int, String)?> checkUpdate() async {
-  if (appBuild == 0) return null;
+  // קובץ העדכון הוא APK של אנדרואיד. באייפון העדכון מגיע מהחנות
+  if (appBuild == 0 || Platform.isIOS) return null;
   final client = HttpClient()..connectionTimeout = const Duration(seconds: 6);
   try {
     final req = await client.getUrl(Uri.parse('$_versionUrl?t=${DateTime.now().millisecondsSinceEpoch ~/ 3600000}'));

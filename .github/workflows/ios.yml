@@ -1,0 +1,52 @@
+# בדיקה שגרסת האייפון נבנית ונפתחת. בלי חשבון אפל: אי אפשר להתקין את התוצאה על טלפון.
+name: בדיקת אייפון
+on:
+  push:
+    branches: [ios]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  ios:
+    runs-on: macos-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - name: יצירת תיקיית אייפון
+        run: |
+          flutter create --platforms=ios --org ltd.bulu --project-name gravemarker .
+          rm -rf test
+          python3 tool/patch_ios.py
+      - run: flutter pub get
+      - run: flutter gen-l10n
+      - name: בדיקת קוד
+        run: flutter analyze --no-fatal-infos --no-fatal-warnings
+      - name: בנייה לאייפון (לא חתומה)
+        run: flutter build ios --release --no-codesign --build-number=${{ github.run_number }} --dart-define=BUILD=${{ github.run_number }}
+      - name: פתיחה בסימולטור וצילום מסך
+        run: |
+          flutter build ios --simulator --debug
+          APP=build/ios/iphonesimulator/Runner.app
+          ID=$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$APP/Info.plist")
+          echo "bundle id: $ID"
+          DEV=$(xcrun simctl list devices available | grep -m1 -E 'iPhone' | grep -oE '[0-9A-F-]{36}')
+          xcrun simctl boot "$DEV"
+          xcrun simctl bootstatus "$DEV" -b
+          xcrun simctl install "$DEV" "$APP"
+          PID=$(xcrun simctl launch "$DEV" "$ID" -AppleLanguages '(he)' -AppleLocale he_IL | awk '{print $NF}')
+          sleep 40
+          mkdir -p shots
+          xcrun simctl io "$DEV" screenshot shots/1-start.png
+          kill -0 "$PID" && echo "APP_ALIVE"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ios-screens
+          path: shots
+          if-no-files-found: ignore

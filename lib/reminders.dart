@@ -26,7 +26,12 @@ class Reminders {
     if (_ready) return;
     tzdata.initializeTimeZones();
     await _n.initialize(
-      const InitializationSettings(android: AndroidInitializationSettings('@mipmap/ic_launcher')),
+      const InitializationSettings(
+        android: AndroidInitializationSettings('@mipmap/ic_launcher'),
+        // באייפון מבקשים הרשאה רק כשמפעילים תזכורת, לא בפתיחה
+        iOS: DarwinInitializationSettings(
+            requestAlertPermission: false, requestBadgePermission: false, requestSoundPermission: false),
+      ),
       onDidReceiveNotificationResponse: (r) {
         final p = _parse(r.payload);
         if (p != null) onOpen?.call(p.$1, p.$2);
@@ -50,6 +55,12 @@ class Reminders {
 
   static Future<bool> askPermission() async {
     await init();
+    if (Platform.isIOS) {
+      return await _n
+              .resolvePlatformSpecificImplementation<IOSFlutterLocalNotificationsPlugin>()
+              ?.requestPermissions(alert: true, badge: true, sound: true) ??
+          false;
+    }
     return await _n.resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()?.requestNotificationsPermission() ?? true;
   }
 
@@ -58,6 +69,7 @@ class Reminders {
     await init();
     await _n.show(nid, title, body,
         NotificationDetails(
+            iOS: const DarwinNotificationDetails(),
             android: AndroidNotificationDetails('family', 'המשפחה שלי',
                 importance: Importance.high, styleInformation: BigTextStyleInformation(body))),
         payload: payload);
@@ -73,10 +85,7 @@ class Reminders {
     if (on) {
       list.removeWhere((x) => x['id'] == d.id);
     } else {
-      final ok = await _n
-              .resolvePlatformSpecificImplementation<AndroidFlutterLocalNotificationsPlugin>()
-              ?.requestNotificationsPermission() ??
-          true;
+      final ok = await askPermission();
       if (!ok) return null;
       list.add({'id': d.id, 'cem': d.cemeteryId, 'name': d.fullName, 'death': d.deathDate});
     }
@@ -98,6 +107,7 @@ class Reminders {
     tz.TZDateTime at0(DateTime d, int h) =>
         tz.TZDateTime.from(Shabbat.avoid(DateTime(d.year, d.month, d.day, h).toUtc()), tz.UTC);
     final details = NotificationDetails(
+      iOS: const DarwinNotificationDetails(),
       android: AndroidNotificationDetails('yahrzeit', t.notifChannel,
           channelDescription: t.notifChannelDesc, importance: Importance.high),
     );

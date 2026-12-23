@@ -30,7 +30,7 @@ class Family {
   static Future<bool> toggleBeta() async {
     final p = await _p, v = !(p.getBool('famBeta') ?? false);
     await p.setBool('famBeta', v);
-    if (v) await start(); else await Workmanager().cancelByUniqueName(famTask);
+    if (v) await start(); else if (!Platform.isIOS) await Workmanager().cancelByUniqueName(famTask);
     return v;
   }
 
@@ -120,7 +120,8 @@ class Family {
 
   /// בדיקת רקע כל חצי שעה בערך
   static Future<void> start() async {
-    if (!await enabled() || (await list()).isEmpty) return;
+    // באייפון אין עדיין בדיקת רקע: האירועים נבדקים בכל פתיחה של האפליקציה
+    if (Platform.isIOS || !await enabled() || (await list()).isEmpty) return;
     await Workmanager().initialize(familyDispatcher);
     await Workmanager().registerPeriodicTask(famTask, famTask,
         frequency: const Duration(minutes: 30), constraints: Constraints(networkType: NetworkType.connected));

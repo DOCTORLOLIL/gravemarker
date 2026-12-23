@@ -387,7 +387,8 @@ class _SearchScreenState extends State<SearchScreen> {
               dense: true,
               leading: const Icon(Icons.system_update_outlined),
               title: Text(t.version('$appBuild')),
-              onTap: () => web('$webBase/download/'),
+              // דף ההורדה הוא של אנדרואיד בלבד
+              onTap: Theme.of(context).platform == TargetPlatform.iOS ? null : () => web('$webBase/download/'),
               // לחיצה ארוכה: הפעלה/כיבוי של "המשפחה שלי" (בטא, לבדיקה בלבד)
               onLongPress: () async {
                 final m = ScaffoldMessenger.of(context);
