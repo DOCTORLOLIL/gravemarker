@@ -5,6 +5,10 @@ on:
     branches: [ios]
   workflow_dispatch:
 
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
 permissions:
   contents: read
 
@@ -23,15 +27,17 @@ jobs:
       - run: flutter analyze --no-fatal-infos --no-fatal-warnings
 
   ios:
-    # כשמחשבי מק מסוג אחד עמוסים, הסוג השני עשוי להיות פנוי
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [macos-latest, macos-15-intel]
-    runs-on: ${{ matrix.os }}
+    # מק אינטל: פנוי יותר ב-GitHub ממק M
+    runs-on: macos-15-intel
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
+      - name: בחירת Xcode החדש ביותר
+        run: |
+          ls -d /Applications/Xcode*.app
+          X=$(ls -d /Applications/Xcode_[0-9]*.app | grep -viE 'beta|_rc|release_candidate' | sort -V | tail -1)
+          sudo xcode-select -s "$X"
+          xcodebuild -version
       - uses: subosito/flutter-action@v2
         with:
           channel: stable
@@ -65,6 +71,6 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: ios-screens-${{ matrix.os }}
+          name: ios-screens
           path: shots
           if-no-files-found: ignore
